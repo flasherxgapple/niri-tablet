@@ -6,13 +6,22 @@ on:
 jobs:
   build-compositor:
     runs-on: ubuntu-latest
-    container:
-      image: ghcr.io/void-linux/void-linux:latest
     steps:
       - uses: actions/checkout@v4
 
-      - name: Install Void build dependencies
+      - name: Bootstrap Void Linux rootfs
         run: |
+          mkdir -p /tmp/void-rootfs
+          curl -fsSL https://repo-default.voidlinux.org/live/current/void-x86_64-ROOTFS-20250202.tar.xz -o /tmp/void-rootfs.tar.xz || \
+            curl -fsSL "https://repo-default.voidlinux.org/live/current/$(curl -fsSL https://repo-default.voidlinux.org/live/current/ | grep -oE 'void-x86_64-ROOTFS-[0-9]+\.tar\.xz' | head -n 1)" -o /tmp/void-rootfs.tar.xz
+          tar -xJf /tmp/void-rootfs.tar.xz -C /tmp/void-rootfs
+          mount --bind /dev /tmp/void-rootfs/dev
+          mount --bind /proc /tmp/void-rootfs/proc
+          mount --bind /sys /tmp/void-rootfs/sys
+
+      - name: Install Void build dependencies and build niri
+        run: |
+          chroot /tmp/void-rootfs /bin/bash -e << 'EOF'
           xbps-install -Syu xbps
           xbps-install -y base-devel cargo rust clang git pkg-config \
             eudev-libudev-devel MesaLib-devel libxkbcommon-devel \
@@ -20,28 +29,27 @@ jobs:
             pipewire-devel pango-devel libdisplay-info-devel \
             pixman-devel cairo-devel glib-devel
 
-      - name: Clone niri v26.04 and apply tablet patches
-        run: |
+          mkdir -p /build && cd /build
           git clone --depth 1 --branch v26.04 https://github.com/niri-wm/niri.git niri
           cd niri
-          for p in ../pkg/00*.patch; do
+          for p in /github/workspace/pkg/00*.patch; do
             echo "Applying $p"
             git apply "$p" || patch -Np1 < "$p"
           done
 
-      - name: Build release niri binary
-        working-directory: ./niri
-        env:
-          CFLAGS: ""
-          CXXFLAGS: ""
-          LDFLAGS: ""
-          RUSTFLAGS: ""
-        run: |
+          unset CFLAGS CXXFLAGS LDFLAGS RUSTFLAGS
+          export CARGO_TARGET_DIR=/build/target
           cargo fetch --locked
           cargo build --frozen --release
-          ls -lh target/release/niri
+          ls -lh /build/target/release/niri
+          EOF
+
+      - name: Copy built niri binary to workspace
+        run: |
+          mkdir -p out
+          cp /tmp/void-rootfs/build/target/release/niri out/niri
 
       - uses: actions/upload-artifact@v4
         with:
           name: niri-compositor-void-x86_64
-          path: niri/target/release/niri
+          path: out/niri
