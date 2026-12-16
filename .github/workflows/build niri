@@ -1,0 +1,30 @@
+name: Build niri-tablet
+
+on:
+  workflow_dispatch:
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install system dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y gcc clang pkg-config libudev-dev libgbm-dev \
+            libxkbcommon-dev libegl1-mesa-dev libwayland-dev libinput-dev \
+            libdbus-1-dev libseat-dev libpipewire-0.3-dev libpango1.0-dev \
+            libdisplay-info-dev
+
+      - uses: dtolnay/rust-toolchain@stable
+
+      - uses: Swatinem/rust-cache@v2
+
+      - name: Build release binary
+        run: cargo build --release
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: niri-tablet-linux-x86_64
+          path: target/release/niri
