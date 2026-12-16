@@ -8,14 +8,18 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
-
+      
       - name: Install system dependencies
         run: |
           sudo apt-get update
           sudo apt-get install -y gcc clang pkg-config libudev-dev libgbm-dev \
             libxkbcommon-dev libegl1-mesa-dev libwayland-dev libinput-dev \
             libdbus-1-dev libseat-dev libpipewire-0.3-dev libpango1.0-dev \
-            libdisplay-info-dev
+            libdisplay-info-dev libgdk-pixbuf-2.0-dev || \
+          sudo apt-get install -y gcc clang pkg-config libudev-dev libgbm-dev \
+            libxkbcommon-dev libegl1-mesa-dev libwayland-dev libinput-dev \
+            libdbus-1-dev libseat-dev libpipewire-0.3-dev libpango1.0-dev \
+            libdisplay-info-dev libgdk-pixbuf2.0-dev
 
       - uses: dtolnay/rust-toolchain@stable
 
