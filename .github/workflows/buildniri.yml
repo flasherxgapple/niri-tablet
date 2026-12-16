@@ -8,18 +8,15 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
-      
+
       - name: Install system dependencies
         run: |
           sudo apt-get update
           sudo apt-get install -y gcc clang pkg-config libudev-dev libgbm-dev \
             libxkbcommon-dev libegl1-mesa-dev libwayland-dev libinput-dev \
             libdbus-1-dev libseat-dev libpipewire-0.3-dev libpango1.0-dev \
-            libdisplay-info-dev libgdk-pixbuf-2.0-dev || \
-          sudo apt-get install -y gcc clang pkg-config libudev-dev libgbm-dev \
-            libxkbcommon-dev libegl1-mesa-dev libwayland-dev libinput-dev \
-            libdbus-1-dev libseat-dev libpipewire-0.3-dev libpango1.0-dev \
-            libdisplay-info-dev libgdk-pixbuf2.0-dev
+            libdisplay-info-dev libgdk-pixbuf-2.0-dev libgtk-4-dev \
+            libgraphene-1.0-dev
 
       - uses: dtolnay/rust-toolchain@stable
 
@@ -31,9 +28,12 @@ jobs:
         working-directory: ./niri-tablet-easysetup
         run: |
           cargo build --release
-          ls -la target/release
+          find target/release -maxdepth 1 -type f -executable
 
       - uses: actions/upload-artifact@v4
         with:
           name: niri-tablet-linux-x86_64
-          path: niri-tablet-easysetup/target/release/*
+          path: |
+            niri-tablet-easysetup/target/release/*
+            !niri-tablet-easysetup/target/release/*.d
+            !niri-tablet-easysetup/target/release/*.rlib
