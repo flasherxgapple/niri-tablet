@@ -1,4 +1,4 @@
-name: Build Patched niri Compositor
+name: Build Patched niri Compositor (Void)
 
 on:
   workflow_dispatch:
@@ -6,23 +6,19 @@ on:
 jobs:
   build-compositor:
     runs-on: ubuntu-latest
+    container:
+      image: ghcr.io/void-linux/void-linux:latest
     steps:
       - uses: actions/checkout@v4
 
-      - name: Install system dependencies
+      - name: Install Void build dependencies
         run: |
-          sudo apt-get update
-          sudo apt-get install -y build-essential clang pkg-config git \
-            libudev-dev libgbm-dev libxkbcommon-dev libegl1-mesa-dev \
-            libwayland-dev libinput-dev libdbus-1-dev libseat-dev \
-            libpipewire-0.3-dev libpango1.0-dev libdisplay-info-dev \
-            libpixman-1-dev libcairo2-dev libglib2.0-dev
-
-      - uses: dtolnay/rust-toolchain@stable
-
-      - uses: Swatinem/rust-cache@v2
-        with:
-          workspaces: "./niri"
+          xbps-install -Syu xbps
+          xbps-install -y base-devel cargo rust clang git pkg-config \
+            eudev-libudev-devel MesaLib-devel libxkbcommon-devel \
+            wayland-devel libinput-devel dbus-devel seatd-devel \
+            pipewire-devel pango-devel libdisplay-info-devel \
+            pixman-devel cairo-devel glib-devel
 
       - name: Clone niri v26.04 and apply tablet patches
         run: |
@@ -47,5 +43,5 @@ jobs:
 
       - uses: actions/upload-artifact@v4
         with:
-          name: niri-compositor-linux-x86_64
+          name: niri-compositor-void-x86_64
           path: niri/target/release/niri
