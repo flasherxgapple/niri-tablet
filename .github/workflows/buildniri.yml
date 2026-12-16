@@ -12,11 +12,7 @@ jobs:
       - name: Install system dependencies
         run: |
           sudo apt-get update
-          sudo apt-get install -y gcc clang pkg-config libudev-dev libgbm-dev \
-            libxkbcommon-dev libegl1-mesa-dev libwayland-dev libinput-dev \
-            libdbus-1-dev libseat-dev libpipewire-0.3-dev libpango1.0-dev \
-            libdisplay-info-dev libgdk-pixbuf-2.0-dev libgtk-4-dev \
-            libgraphene-1.0-dev
+          sudo apt-get install -y build-essential pkg-config libgtk-4-dev libadwaita-1-dev
 
       - uses: dtolnay/rust-toolchain@stable
 
@@ -32,7 +28,7 @@ jobs:
 
       - uses: actions/upload-artifact@v4
         with:
-          name: niri-tablet-linux-x86_64
+          name: niri-tablet-easysetup-linux-x86_64
           path: |
             niri-tablet-easysetup/target/release/*
             !niri-tablet-easysetup/target/release/*.d
