@@ -1,55 +1,39 @@
-name: Build Patched niri Compositor (Void)
+- name: Bootstrap Void Linux rootfs
+  run: |
+    mkdir -p /tmp/void-rootfs
+    curl -fsSL "https://repo-default.voidlinux.org/live/current/$(curl -fsSL https://repo-default.voidlinux.org/live/current/ | grep -oE 'void-x86_64-ROOTFS-[0-9]+\.tar\.xz' | head -n 1)" -o /tmp/void-rootfs.tar.xz
+    tar -xJf /tmp/void-rootfs.tar.xz -C /tmp/void-rootfs
+    sudo mount --bind /dev /tmp/void-rootfs/dev
+    sudo mount --bind /proc /tmp/void-rootfs/proc
+    sudo mount --bind /sys /tmp/void-rootfs/sys
 
-on:
-  workflow_dispatch:
+- name: Install Void build dependencies and build niri
+  run: |
+    sudo chroot /tmp/void-rootfs /bin/bash -e << 'EOF'
+    xbps-install -Syu xbps
+    xbps-install -y base-devel cargo rust clang git pkg-config \
+      eudev-libudev-devel MesaLib-devel libxkbcommon-devel \
+      wayland-devel libinput-devel dbus-devel seatd-devel \
+      pipewire-devel pango-devel libdisplay-info-devel \
+      pixman-devel cairo-devel glib-devel
 
-jobs:
-  build-compositor:
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@v4
+    mkdir -p /build && cd /build
+    git clone --depth 1 --branch v26.04 https://github.com/niri-wm/niri.git niri
+    cd niri
+    for p in /github/workspace/pkg/00*.patch; do
+      echo "Applying $p"
+      git apply "$p" || patch -Np1 < "$p"
+    done
 
-      - name: Bootstrap Void Linux rootfs
-        run: |
-          mkdir -p /tmp/void-rootfs
-          curl -fsSL https://repo-default.voidlinux.org/live/current/void-x86_64-ROOTFS-20250202.tar.xz -o /tmp/void-rootfs.tar.xz || \
-            curl -fsSL "https://repo-default.voidlinux.org/live/current/$(curl -fsSL https://repo-default.voidlinux.org/live/current/ | grep -oE 'void-x86_64-ROOTFS-[0-9]+\.tar\.xz' | head -n 1)" -o /tmp/void-rootfs.tar.xz
-          tar -xJf /tmp/void-rootfs.tar.xz -C /tmp/void-rootfs
-          mount --bind /dev /tmp/void-rootfs/dev
-          mount --bind /proc /tmp/void-rootfs/proc
-          mount --bind /sys /tmp/void-rootfs/sys
+    unset CFLAGS CXXFLAGS LDFLAGS RUSTFLAGS
+    export CARGO_TARGET_DIR=/build/target
+    cargo fetch --locked
+    cargo build --frozen --release
+    ls -lh /build/target/release/niri
+    EOF
 
-      - name: Install Void build dependencies and build niri
-        run: |
-          chroot /tmp/void-rootfs /bin/bash -e << 'EOF'
-          xbps-install -Syu xbps
-          xbps-install -y base-devel cargo rust clang git pkg-config \
-            eudev-libudev-devel MesaLib-devel libxkbcommon-devel \
-            wayland-devel libinput-devel dbus-devel seatd-devel \
-            pipewire-devel pango-devel libdisplay-info-devel \
-            pixman-devel cairo-devel glib-devel
-
-          mkdir -p /build && cd /build
-          git clone --depth 1 --branch v26.04 https://github.com/niri-wm/niri.git niri
-          cd niri
-          for p in /github/workspace/pkg/00*.patch; do
-            echo "Applying $p"
-            git apply "$p" || patch -Np1 < "$p"
-          done
-
-          unset CFLAGS CXXFLAGS LDFLAGS RUSTFLAGS
-          export CARGO_TARGET_DIR=/build/target
-          cargo fetch --locked
-          cargo build --frozen --release
-          ls -lh /build/target/release/niri
-          EOF
-
-      - name: Copy built niri binary to workspace
-        run: |
-          mkdir -p out
-          cp /tmp/void-rootfs/build/target/release/niri out/niri
-
-      - uses: actions/upload-artifact@v4
-        with:
-          name: niri-compositor-void-x86_64
-          path: out/niri
+- name: Copy built niri binary to workspace
+  run: |
+    mkdir -p out
+    sudo cp /tmp/void-rootfs/build/target/release/niri out/niri
+    sudo chown "$(id -u):$(id -g)" out/niri
