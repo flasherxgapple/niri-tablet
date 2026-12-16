@@ -1,5 +1,16 @@
-- name: Locate Cargo.toml
-  run: |
-    pwd
-    ls -la
-    find . -maxdepth 3 -name "Cargo.toml"
+name: Locate Cargo.toml
+
+on:
+  workflow_dispatch:
+
+jobs:
+  locate:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Locate Cargo.toml
+        run: |
+          pwd
+          ls -la
+          find . -maxdepth 3 -name "Cargo.toml"
