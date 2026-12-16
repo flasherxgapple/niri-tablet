@@ -1,0 +1,51 @@
+name: Build Patched niri Compositor
+
+on:
+  workflow_dispatch:
+
+jobs:
+  build-compositor:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install system dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y build-essential clang pkg-config git \
+            libudev-dev libgbm-dev libxkbcommon-dev libegl1-mesa-dev \
+            libwayland-dev libinput-dev libdbus-1-dev libseat-dev \
+            libpipewire-0.3-dev libpango1.0-dev libdisplay-info-dev \
+            libpixman-1-dev libcairo2-dev libglib2.0-dev
+
+      - uses: dtolnay/rust-toolchain@stable
+
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: "./niri"
+
+      - name: Clone niri v26.04 and apply tablet patches
+        run: |
+          git clone --depth 1 --branch v26.04 https://github.com/niri-wm/niri.git niri
+          cd niri
+          for p in ../pkg/00*.patch; do
+            echo "Applying $p"
+            git apply "$p" || patch -Np1 < "$p"
+          done
+
+      - name: Build release niri binary
+        working-directory: ./niri
+        env:
+          CFLAGS: ""
+          CXXFLAGS: ""
+          LDFLAGS: ""
+          RUSTFLAGS: ""
+        run: |
+          cargo fetch --locked
+          cargo build --frozen --release
+          ls -lh target/release/niri
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: niri-compositor-linux-x86_64
+          path: niri/target/release/niri
