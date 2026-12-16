@@ -1,0 +1,5 @@
+- name: Locate Cargo.toml
+  run: |
+    pwd
+    ls -la
+    find . -maxdepth 3 -name "Cargo.toml"
